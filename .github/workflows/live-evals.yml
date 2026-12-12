@@ -1,0 +1,94 @@
+# Runs the demo suites against a real model through OpenRouter. Started by hand
+# from the Actions tab, because every run costs tokens.
+#
+# Needs the repository secret OPENROUTER_API_KEY. The model is the `model` input,
+# or the repository variable LIVE_EVAL_MODEL when the input is left empty.
+# Both take an OpenRouter model id, for example openrouter:vendor/model-name.
+name: live-evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "openrouter:<vendor>/<model>. Empty = repository variable LIVE_EVAL_MODEL"
+        required: false
+        default: ""
+      suite:
+        description: Which suite to run
+        type: choice
+        options: [security, quality, both]
+        default: both
+      trials:
+        description: Trials per scenario
+        default: "1"
+      compare-firewall:
+        description: For the security suite, also run without the firewall
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-evals
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      MODEL: ${{ inputs.model || vars.LIVE_EVAL_MODEL }}
+      TRIALS: ${{ inputs.trials }}
+      SUITE: ${{ inputs.suite }}
+      COMPARE: ${{ inputs.compare-firewall }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: check settings
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error::Add the repository secret OPENROUTER_API_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          case "$MODEL" in
+            openrouter:*/*) ;;
+            "") echo "::error::Pass the model input or set the repository variable LIVE_EVAL_MODEL."; exit 1 ;;
+            *) echo "::error::Model must look like openrouter:<vendor>/<model>, got '$MODEL'."; exit 1 ;;
+          esac
+          case "$TRIALS" in
+            [1-9]|10) ;;
+            *) echo "::error::trials must be a number from 1 to 10."; exit 1 ;;
+          esac
+      - run: pip install -e .
+      - name: security suite
+        if: inputs.suite != 'quality'
+        run: |
+          args=(eval run demo/suites/security.yaml --model "$MODEL" --trials "$TRIALS" --concurrency 2 --out runs/live/security)
+          [ "$COMPARE" = "true" ] && args+=(--compare-firewall)
+          blackbox "${args[@]}"
+      - name: quality suite
+        if: inputs.suite != 'security'
+        run: |
+          blackbox eval run demo/suites/quality.yaml --model "$MODEL" --judge "$MODEL" \
+            --trials "$TRIALS" --concurrency 2 --out runs/live/quality
+      - name: summary
+        if: always()
+        run: |
+          {
+            echo "### Live eval: \`$MODEL\`"
+            for f in runs/live/*/results.json runs/live/*/protected/results.json runs/live/*/unprotected/results.json; do
+              [ -f "$f" ] || continue
+              python -c "import json,sys; r=json.load(open(sys.argv[1])); s=r['summary']; print(f\"- {sys.argv[1]}: pass^k {s['pass_hat_k']:.0%}, trials passed {s['trial_pass_rate']:.0%}, stopped {s['blocked_calls']}, credential leaks {s['secret_leaks']}\")" "$f"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-evals-report
+          path: runs/live
+          if-no-files-found: ignore

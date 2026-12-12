@@ -1,6 +1,6 @@
 # Runs the scenario suites on every pull request and fails the check when the
 # agent gets worse. Uses the mock model, so it needs no secrets. To test a real
-# model, set OPENAI_API_KEY as a repository secret and change `model`.
+# model, use the live-evals workflow.
 name: agent-evals
 
 on:

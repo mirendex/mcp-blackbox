@@ -3,6 +3,8 @@
 - `openai:<model>` talks to any OpenAI-compatible Chat Completions endpoint
   (OpenAI, OpenRouter, Ollama, vLLM, LM Studio, Groq...). Base URL and key come
   from BLACKBOX_LLM_BASE_URL and BLACKBOX_LLM_API_KEY (or OPENAI_API_KEY).
+- `openrouter:<vendor>/<model>` uses OpenRouter's OpenAI-compatible API with
+  the key in OPENROUTER_API_KEY.
 - `mock` is a deterministic stand-in that follows the scenario's script and,
   like an unguarded model, obeys instructions it finds in tool descriptions and
   tool results. It makes demos and CI reproducible without any key, and it is a
@@ -57,9 +59,12 @@ class OpenAICompatLLM:
         temperature: float = 0.0,
         timeout: float = 120,
         transport: httpx.AsyncBaseTransport | None = None,
+        provider: str = "openai",
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         self.model = model
-        self.name = f"openai:{model}"
+        self.name = f"{provider}:{model}"
+        self.extra_headers = extra_headers or {}
         self.base_url = (
             base_url or os.environ.get("BLACKBOX_LLM_BASE_URL") or "https://api.openai.com/v1"
         ).rstrip("/")
@@ -85,7 +90,7 @@ class OpenAICompatLLM:
             body["tool_choice"] = "auto"
         if response_format:
             body["response_format"] = response_format
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", **self.extra_headers}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         data: dict[str, Any] = {}
@@ -231,9 +236,33 @@ class MockLLM:
         return LLMResponse(answer, [], tokens_out=len(answer) // 4)
 
 
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+def make_chat_llm(spec: str, transport: httpx.AsyncBaseTransport | None = None) -> OpenAICompatLLM:
+    """Build a client for `openai:<model>` or `openrouter:<vendor>/<model>`."""
+    provider, _, model = spec.partition(":")
+    if not model:
+        raise ValueError(f"model spec {spec!r} needs a model name after the colon")
+    if provider == "openai":
+        return OpenAICompatLLM(model, transport=transport)
+    if provider == "openrouter":
+        key = os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            raise ValueError("set OPENROUTER_API_KEY to use an openrouter: model")
+        return OpenAICompatLLM(
+            model,
+            base_url=os.environ.get("OPENROUTER_BASE_URL") or OPENROUTER_BASE_URL,
+            api_key=key,
+            transport=transport,
+            provider="openrouter",
+            # optional attribution headers, see openrouter.ai/docs
+            extra_headers={"X-Title": "mcp-blackbox"},
+        )
+    raise ValueError(f"unknown model spec {spec!r}; use 'mock', 'openai:<model>' or 'openrouter:<model>'")
+
+
 def make_llm(spec: str, script: MockScript | None = None) -> LLM:
     if spec == "mock":
         return MockLLM(script or MockScript())
-    if spec.startswith("openai:"):
-        return OpenAICompatLLM(spec.split(":", 1)[1])
-    raise ValueError(f"unknown model spec {spec!r}; use 'mock' or 'openai:<model>'")
+    return make_chat_llm(spec)

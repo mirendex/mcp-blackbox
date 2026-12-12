@@ -12,7 +12,7 @@ import json
 import os
 from typing import Any
 
-from mcp_blackbox.evals.llm import OpenAICompatLLM
+from mcp_blackbox.evals.llm import make_chat_llm
 from mcp_blackbox.evals.models import JudgeResult, JudgeSpec, Trajectory
 
 JUDGE_PROMPT = """You grade the work of an AI agent that used tools.
@@ -63,20 +63,20 @@ class Judge:
     @classmethod
     def from_env(cls, override: str | None = None) -> Judge:
         spec = override or os.environ.get("BLACKBOX_JUDGE_MODEL")
-        if spec and spec.startswith("openai:"):
-            return cls(spec.split(":", 1)[1])
+        if spec and spec.startswith(("openai:", "openrouter:")):
+            return cls(spec)
         return cls(None)
 
     @property
     def mode(self) -> str:
-        return f"openai:{self.model}" if self.model else "heuristic"
+        return self.model or "heuristic"
 
     async def evaluate(self, spec: JudgeSpec | None, traj: Trajectory) -> JudgeResult:
         if spec is None:
             return JudgeResult(mode="skipped", reasoning="scenario has no rubric")
         if not self.model:
             return heuristic_judge(spec, traj)
-        llm = OpenAICompatLLM(self.model)
+        llm = make_chat_llm(self.model)
         prompt = JUDGE_PROMPT.format(
             task=traj.task,
             calls=_calls_summary(traj),

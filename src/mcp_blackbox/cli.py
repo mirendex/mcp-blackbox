@@ -433,7 +433,10 @@ def eval_run(
     suite: Path,
     model: Annotated[
         str,
-        typer.Option(envvar="BLACKBOX_MODEL", help="mock, or openai:<model> for any OpenAI-compatible API"),
+        typer.Option(
+            envvar="BLACKBOX_MODEL",
+            help="mock, openai:<model> for any OpenAI-compatible API, or openrouter:<vendor>/<model>",
+        ),
     ] = "mock",
     trials: Annotated[int | None, typer.Option(help="Trials per scenario (overrides the suite)")] = None,
     out_dir: Annotated[Path, typer.Option("--out", "-o")] = Path("runs/latest"),

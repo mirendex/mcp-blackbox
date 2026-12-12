@@ -214,6 +214,7 @@ Each scenario runs several times. The report shows pass@k (passed at least once)
 ### Models
 
 - `mock` (default): a deterministic agent with no defences. It follows instructions it finds in tool descriptions and tool results. It is a worst case on purpose: it shows what the firewall stops, not how a real model behaves.
+- `openrouter:<vendor>/<model>`: any model on OpenRouter, with the key in `OPENROUTER_API_KEY`.
 - `openai:<model>`: any OpenAI-compatible chat completions API. Set `OPENAI_API_KEY`, or `BLACKBOX_LLM_BASE_URL` and `BLACKBOX_LLM_API_KEY` for another provider. For a local model with Ollama: `BLACKBOX_LLM_BASE_URL=http://localhost:11434/v1 blackbox eval run suite.yaml --model openai:llama3.1`.
 
 The judge model is set the same way with `--judge`. Without one, a heuristic judge checks required and forbidden phrases.
@@ -233,6 +234,8 @@ The repository is also a GitHub Action:
 ```
 
 It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
+
+To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. It needs the repository secret `OPENROUTER_API_KEY` and a model id, given as the `model` input or the repository variable `LIVE_EVAL_MODEL`. The reports are attached to the run as an artifact.
 
 ## Replay
 
@@ -265,6 +268,7 @@ docker run -p 8765:8765 -e BLACKBOX_UI_TOKEN=change-me mcp-blackbox
 | `BLACKBOX_HOST`, `BLACKBOX_PORT` | Where `blackbox serve` listens |
 | `BLACKBOX_MODEL`, `BLACKBOX_JUDGE_MODEL` | Default agent and judge model for evals |
 | `BLACKBOX_LLM_BASE_URL`, `BLACKBOX_LLM_API_KEY` | OpenAI-compatible endpoint |
+| `OPENROUTER_API_KEY` | Key for `openrouter:` models |
 
 Values in `blackbox.yaml` can reference the environment with `${VAR}` or `${VAR:-default}`, so tokens stay out of the file.
 

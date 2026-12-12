@@ -61,6 +61,35 @@ def test_make_llm_requires_key_for_real_models(monkeypatch: pytest.MonkeyPatch) 
     assert make_llm("openai:llama3.1").name == "openai:llama3.1"
 
 
+async def test_openrouter_model_spec(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from mcp_blackbox.evals.judge import Judge
+    from mcp_blackbox.evals.llm import make_chat_llm
+
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        make_llm("openrouter:vendor/model")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers.get("authorization")
+        seen["model"] = json.loads(request.content)["model"]
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    llm = make_chat_llm("openrouter:vendor/model", transport=httpx.MockTransport(handler))
+    assert llm.name == "openrouter:vendor/model"
+    r = await llm.complete([{"role": "user", "content": "hi"}], [])
+    assert r.content == "ok"
+    assert seen == {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "auth": "Bearer or-test",
+        "model": "vendor/model",
+    }
+    assert Judge.from_env("openrouter:vendor/model").mode == "openrouter:vendor/model"
+
+
 async def test_openai_compatible_client_parses_tool_calls() -> None:
     import httpx
 
