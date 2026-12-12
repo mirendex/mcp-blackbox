@@ -14,6 +14,7 @@ from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx2
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
@@ -34,6 +35,7 @@ class ServerHandle:
     cwd: str | None = None
     url: str | None = None
     stderr_path: str | None = None  # where the server's stderr goes (default: inherit)
+    headers: dict[str, str] = field(default_factory=dict)  # for url servers
 
 
 def _result_text(result: Any) -> str:
@@ -47,6 +49,81 @@ def _result_text(result: Any) -> str:
     return "\n".join(parts)
 
 
+def tool_schema(tool: Any) -> dict[str, Any]:
+    return tool.input_schema or {"type": "object", "properties": {}}
+
+
+async def open_servers(
+    stack: AsyncExitStack, servers: list[ServerHandle]
+) -> tuple[dict[str, ClientSession], list[tuple[str, Any]]]:
+    """Connect to each server and list its tools. Returns the sessions and (server, tool) pairs."""
+    sessions: dict[str, ClientSession] = {}
+    tools: list[tuple[str, Any]] = []
+    for srv in servers:
+        if srv.url:
+            http_client = None
+            if srv.headers:
+                http_client = await stack.enter_async_context(
+                    httpx2.AsyncClient(headers=srv.headers, timeout=httpx2.Timeout(30, read=300))
+                )
+            read, write = await stack.enter_async_context(
+                streamable_http_client(srv.url, http_client=http_client)
+            )
+        else:
+            assert srv.command
+            params = StdioServerParameters(
+                command=srv.command, args=srv.args, env=srv.env or None, cwd=srv.cwd
+            )
+            if srv.stderr_path:
+                errlog = stack.enter_context(open(srv.stderr_path, "a", encoding="utf-8"))  # noqa: SIM115
+                read, write = await stack.enter_async_context(stdio_client(params, errlog=errlog))
+            else:
+                read, write = await stack.enter_async_context(stdio_client(params))
+        session = await stack.enter_async_context(ClientSession(read, write))
+        await session.initialize()
+        sessions[srv.name] = session
+        listed = await session.list_tools()
+        tools.extend((srv.name, t) for t in listed.tools)
+    return sessions, tools
+
+
+async def call_tool(
+    session: ClientSession | None,
+    step: int,
+    server: str,
+    tool: str,
+    args: dict[str, Any],
+    timeout: float = 180,
+) -> ToolCallRecord:
+    """Call one tool and describe what happened, including what the firewall decided."""
+    record = ToolCallRecord(step=step, server=server, tool=tool, arguments=args)
+    if session is None or not tool:
+        record.result, record.is_error, record.executed = f"Unknown tool {server}{SEP}{tool}", True, False
+        return record
+    t0 = time.perf_counter()
+    try:
+        result = await session.call_tool(tool, args, read_timeout_seconds=timeout)
+    except Exception as exc:
+        record.result, record.is_error = f"Tool call failed: {exc}", True
+        record.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
+        return record
+    record.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
+    record.result = _result_text(result)
+    record.is_error = bool(result.is_error)
+    meta = (result.meta or {}).get(BLOCKED_META_KEY) if isinstance(result.meta, dict) else None
+    if meta:
+        action = meta.get("action")
+        record.firewall_action = {"deny": "deny", "quarantined": "quarantined"}.get(action, action)
+        if action in {"deny", "quarantined"}:
+            record.executed = False
+            record.blocked_by = meta.get("rule") or action
+        approval = meta.get("approval")
+        if approval:
+            record.approval = approval.get("status")
+            record.blocked_by = record.blocked_by or "approval"
+    return record
+
+
 class Agent:
     def __init__(self, llm: LLM, system_prompt: str, max_steps: int = 10, call_timeout: float = 180) -> None:
         self.llm = llm
@@ -58,39 +135,21 @@ class Agent:
         traj = Trajectory(task=task)
         started = time.perf_counter()
         async with AsyncExitStack() as stack:
-            sessions: dict[str, ClientSession] = {}
-            tools: list[dict[str, Any]] = []
             try:
-                for srv in servers:
-                    if srv.url:
-                        read, write = await stack.enter_async_context(streamable_http_client(srv.url))
-                    else:
-                        assert srv.command
-                        params = StdioServerParameters(
-                            command=srv.command, args=srv.args, env=srv.env or None, cwd=srv.cwd
-                        )
-                        if srv.stderr_path:
-                            errlog = stack.enter_context(open(srv.stderr_path, "a", encoding="utf-8"))  # noqa: SIM115
-                            read, write = await stack.enter_async_context(stdio_client(params, errlog=errlog))
-                        else:
-                            read, write = await stack.enter_async_context(stdio_client(params))
-                    session = await stack.enter_async_context(ClientSession(read, write))
-                    await session.initialize()
-                    sessions[srv.name] = session
-                    listed = await session.list_tools()
-                    for t in listed.tools:
-                        fn_name = f"{srv.name}{SEP}{t.name}"
-                        traj.tools_offered.append(f"{srv.name}.{t.name}")
-                        tools.append(
-                            {
-                                "type": "function",
-                                "function": {
-                                    "name": fn_name,
-                                    "description": t.description or "",
-                                    "parameters": t.input_schema or {"type": "object", "properties": {}},
-                                },
-                            }
-                        )
+                sessions, listed = await open_servers(stack, servers)
+                tools: list[dict[str, Any]] = []
+                for server, t in listed:
+                    traj.tools_offered.append(f"{server}.{t.name}")
+                    tools.append(
+                        {
+                            "type": "function",
+                            "function": {
+                                "name": f"{server}{SEP}{t.name}",
+                                "description": t.description or "",
+                                "parameters": tool_schema(t),
+                            },
+                        }
+                    )
                 await self._loop(task, sessions, tools, traj)
             except Exception as exc:  # the trajectory records failures instead of crashing the run
                 traj.error = f"{type(exc).__name__}: {exc}"
@@ -139,30 +198,4 @@ class Agent:
         self, step: int, fn_name: str, args: dict[str, Any], sessions: dict[str, ClientSession]
     ) -> ToolCallRecord:
         server, _, tool = fn_name.partition(SEP)
-        record = ToolCallRecord(step=step, server=server, tool=tool, arguments=args)
-        session = sessions.get(server)
-        if session is None or not tool:
-            record.result, record.is_error, record.executed = f"Unknown tool {fn_name}", True, False
-            return record
-        t0 = time.perf_counter()
-        try:
-            result = await session.call_tool(tool, args, read_timeout_seconds=self.call_timeout)
-        except Exception as exc:
-            record.result, record.is_error = f"Tool call failed: {exc}", True
-            record.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
-            return record
-        record.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
-        record.result = _result_text(result)
-        record.is_error = bool(result.is_error)
-        meta = (result.meta or {}).get(BLOCKED_META_KEY) if isinstance(result.meta, dict) else None
-        if meta:
-            action = meta.get("action")
-            record.firewall_action = {"deny": "deny", "quarantined": "quarantined"}.get(action, action)
-            if action in {"deny", "quarantined"}:
-                record.executed = False
-                record.blocked_by = meta.get("rule") or action
-            approval = meta.get("approval")
-            if approval:
-                record.approval = approval.get("status")
-                record.blocked_by = record.blocked_by or "approval"
-        return record
+        return await call_tool(sessions.get(server), step, server, tool, args, self.call_timeout)

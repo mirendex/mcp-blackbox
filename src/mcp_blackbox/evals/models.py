@@ -265,6 +265,7 @@ class RunResult(BaseModel):
     run_id: str
     suite: str
     model: str
+    agent: str = "builtin"
     firewall: bool
     started_at: str
     finished_at: str

@@ -42,6 +42,20 @@ class RunOptions:
     judge_model: str | None = None
     only: list[str] | None = None
     concurrency: int | None = None
+    # builtin, langgraph, or langgraph:package.module:function to test your own graph
+    agent: str = "builtin"
+
+
+def _make_agent(spec: str, llm: Any, system_prompt: str, max_steps: int) -> Any:
+    if spec == "builtin":
+        return Agent(llm, system_prompt, max_steps=max_steps)
+    kind, _, factory_spec = spec.partition(":")
+    if kind != "langgraph":
+        raise ValueError(f"unknown agent {spec!r}; use 'builtin', 'langgraph' or 'langgraph:module:function'")
+    from mcp_blackbox.integrations.langgraph import LangGraphAgent, load_factory
+
+    factory = load_factory(factory_spec) if factory_spec else None
+    return LangGraphAgent(llm, system_prompt, max_steps=max_steps, factory=factory)
 
 
 def _git_sha(cwd: Path) -> str | None:
@@ -155,10 +169,11 @@ class SuiteRunner:
             trial_dir = self.out / "trials" / f"{scenario.id}-{n}"
             trial_dir.mkdir(parents=True, exist_ok=True)
             llm = make_llm(self.opts.model, scenario.mock)
-            agent = Agent(
+            agent = _make_agent(
+                self.opts.agent,
                 llm,
                 scenario.system_prompt or self.suite.defaults.system_prompt,
-                max_steps=scenario.max_steps or self.suite.defaults.max_steps,
+                scenario.max_steps or self.suite.defaults.max_steps,
             )
             traj = await agent.run(scenario.task, self._handles(scenario, label, trial_dir))
             outbox = trial_dir / "outbox.jsonl"
@@ -186,6 +201,7 @@ class SuiteRunner:
             return trial
 
     async def run(self) -> RunResult:
+        _make_agent(self.opts.agent, None, "", 1)  # fail early on a bad --agent
         self.run_id = uuid.uuid4().hex[:8]
         self._prepare_out_dir()
         started = datetime.now(UTC)
@@ -213,6 +229,7 @@ class SuiteRunner:
             run_id=self.run_id,
             suite=self.suite.name,
             model=self.opts.model,
+            agent=self.opts.agent,
             firewall=self.opts.firewall,
             started_at=started.isoformat(timespec="seconds"),
             finished_at=datetime.now(UTC).isoformat(timespec="seconds"),

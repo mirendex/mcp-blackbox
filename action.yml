@@ -11,6 +11,9 @@ inputs:
   model:
     description: "mock, or openai:<model> for any OpenAI-compatible API (set OPENAI_API_KEY or BLACKBOX_LLM_* env)."
     default: mock
+  agent:
+    description: "builtin, langgraph, or langgraph:module:function for your own graph."
+    default: builtin
   trials:
     description: Trials per scenario (empty = what the suite says).
     default: ""
@@ -40,12 +43,20 @@ runs:
         python-version: ${{ inputs.python-version }}
     - name: install mcp-blackbox
       shell: bash
-      run: pip install "${{ github.action_path }}"
+      env:
+        AGENT: ${{ inputs.agent }}
+      run: |
+        if [ "$AGENT" = "builtin" ]; then
+          pip install "${{ github.action_path }}"
+        else
+          pip install "${{ github.action_path }}[langgraph]"
+        fi
     - name: run suite
       shell: bash
       env:
         SUITE: ${{ inputs.suite }}
         MODEL: ${{ inputs.model }}
+        AGENT: ${{ inputs.agent }}
         TRIALS: ${{ inputs.trials }}
         BASELINE: ${{ inputs.baseline }}
         FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
@@ -53,7 +64,7 @@ runs:
         COMPARE: ${{ inputs.compare-firewall }}
         OUT: ${{ inputs.output }}
       run: |
-        args=(eval run "$SUITE" --model "$MODEL" --out "$OUT")
+        args=(eval run "$SUITE" --model "$MODEL" --agent "$AGENT" --out "$OUT")
         [ -n "$TRIALS" ] && args+=(--trials "$TRIALS")
         [ -n "$BASELINE" ] && args+=(--baseline "$BASELINE")
         [ "$FAIL_ON_REGRESSION" = "true" ] && args+=(--fail-on-regression)

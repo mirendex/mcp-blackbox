@@ -48,6 +48,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "BLACKBOX_UI_TOKEN",
         "BLACKBOX_PROXY_TOKEN",
         "BLACKBOX_JUDGE_MODEL",
+        "BLACKBOX_AGENT",
+        "BLACKBOX_MODEL",
         "OPENAI_API_KEY",
         "OPENROUTER_API_KEY",
         "OPENROUTER_BASE_URL",

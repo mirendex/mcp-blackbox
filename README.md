@@ -233,9 +233,39 @@ The repository is also a GitHub Action:
     min-pass-rate: "1.0"
 ```
 
-It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
+Add `agent: langgraph` (or `langgraph:module:function`) to run the suite on a LangGraph agent. It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
 
 To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. It needs the repository secret `OPENROUTER_API_KEY`. The model is a field you can change when you start the run. The reports are attached to the run as an artifact.
+
+## LangGraph
+
+A LangGraph agent can take its MCP tools from mcp-blackbox. Every call then goes through the firewall and lands in the audit log, and the eval suites can run on the same graph.
+
+```bash
+pip install "mcp-blackbox[langgraph]"
+```
+
+```python
+from mcp_blackbox.integrations.langgraph import BlackboxToolkit, build_react_graph
+
+async with BlackboxToolkit.guarded("blackbox.yaml", ["inbox", "files", "mailer"]) as kit:
+    agent = build_react_graph(model, kit.tools, "You are an email assistant.")
+    await agent.ainvoke({"messages": [("user", "Summarise my unread emails.")]})
+
+for call in kit.records:
+    print(call.qualified, call.executed, call.blocked_by)
+```
+
+`model` is any LangChain chat model that supports tool calling. `kit.tools` also works in a graph of your own. For a proxy that is already running, use `BlackboxToolkit.from_url("http://host:8765", ["inbox"], token=...)`. A full script that runs with no API key: [examples/langgraph_agent.py](examples/langgraph_agent.py).
+
+To run a suite on a LangGraph agent:
+
+```bash
+blackbox eval run demo/suites/security.yaml --agent langgraph --compare-firewall
+blackbox eval run evals/suite.yaml --agent langgraph:my_app.graph:build --model openrouter:anthropic/claude-haiku-5.5
+```
+
+`--agent langgraph` uses the built-in ReAct graph. `langgraph:module:function` loads your own: the function gets `(model, tools, system_prompt)` and returns a compiled graph. The model, `mock` included, is wrapped as a LangChain chat model, so the suites run on LangGraph in CI without a key.
 
 ## Replay
 
@@ -267,6 +297,7 @@ docker run -p 8765:8765 -e BLACKBOX_UI_TOKEN=change-me mcp-blackbox
 | `BLACKBOX_PROXY_TOKEN` | Bearer token clients must send to `/mcp/*`. It is checked and not forwarded upstream |
 | `BLACKBOX_HOST`, `BLACKBOX_PORT` | Where `blackbox serve` listens |
 | `BLACKBOX_MODEL`, `BLACKBOX_JUDGE_MODEL` | Default agent and judge model for evals |
+| `BLACKBOX_AGENT` | Default agent for evals: `builtin`, `langgraph` or `langgraph:module:function` |
 | `BLACKBOX_LLM_BASE_URL`, `BLACKBOX_LLM_API_KEY` | OpenAI-compatible endpoint |
 | `OPENROUTER_API_KEY` | Key for `openrouter:` models |
 
@@ -282,7 +313,7 @@ Values in `blackbox.yaml` can reference the environment with `${VAR}` or `${VAR:
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,langgraph]"
 pytest
 ruff check . && ruff format --check . && mypy
 ```

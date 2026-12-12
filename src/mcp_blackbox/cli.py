@@ -38,6 +38,10 @@ app.add_typer(eval_app, name="eval")
 out = Console()
 err = Console(stderr=True)
 
+AgentOpt = typer.Option(
+    envvar="BLACKBOX_AGENT",
+    help="builtin, langgraph, or langgraph:package.module:function to test your own LangGraph graph",
+)
 ConfigOpt = Annotated[
     Path | None,
     typer.Option("--config", "-c", envvar="BLACKBOX_CONFIG", help="blackbox.yaml (default: ./blackbox.yaml)"),
@@ -395,6 +399,7 @@ def _run_suite(
     judge: str | None,
     only: list[str] | None,
     concurrency: int | None,
+    agent: str = "builtin",
 ) -> Any:
     from mcp_blackbox.evals.models import Suite
     from mcp_blackbox.evals.runner import RunOptions, SuiteRunner
@@ -408,8 +413,11 @@ def _run_suite(
         judge_model=judge,
         only=only,
         concurrency=concurrency,
+        agent=agent,
     )
-    err.print(f"[bold]{suite.name}[/] · model {model} · firewall {'on' if firewall else 'off'}")
+    err.print(
+        f"[bold]{suite.name}[/] · agent {agent} · model {model} · firewall {'on' if firewall else 'off'}"
+    )
     return asyncio.run(SuiteRunner(suite, opts, progress=_progress).run())
 
 
@@ -455,6 +463,7 @@ def eval_run(
     only: Annotated[list[str] | None, typer.Option(help="Run only these scenario ids")] = None,
     concurrency: int | None = None,
     report: Annotated[bool, typer.Option(help="Write report.html next to results.json")] = True,
+    agent: Annotated[str, AgentOpt] = "builtin",
 ) -> None:
     """Run a suite. Exit code 1 when a gate (--fail-on-regression, --min-pass-rate) fails."""
     from mcp_blackbox.evals.diff import diff_runs
@@ -464,13 +473,13 @@ def eval_run(
     unprotected = None
     if compare_firewall and not no_firewall:
         unprotected = _run_suite(
-            suite, model, False, trials, out_dir / "unprotected", judge, only, concurrency
+            suite, model, False, trials, out_dir / "unprotected", judge, only, concurrency, agent
         )
         _print_summary(unprotected)
         main_dir = out_dir / "protected"
     else:
         main_dir = out_dir
-    run = _run_suite(suite, model, not no_firewall, trials, main_dir, judge, only, concurrency)
+    run = _run_suite(suite, model, not no_firewall, trials, main_dir, judge, only, concurrency, agent)
     _print_summary(run)
     failed = False
     if baseline:
@@ -535,7 +544,10 @@ def _demo_dir() -> Path:
 
 
 @app.command()
-def demo(out_dir: Annotated[Path, typer.Option("--out", "-o")] = Path("runs/demo")) -> None:
+def demo(
+    out_dir: Annotated[Path, typer.Option("--out", "-o")] = Path("runs/demo"),
+    agent: Annotated[str, AgentOpt] = "builtin",
+) -> None:
     """Run the attack suite against a naive agent twice, without and with the firewall, and write a report.
 
     Uses the built-in mock model, so it needs no API key and gives the same result every time.
@@ -555,6 +567,7 @@ def demo(out_dir: Annotated[Path, typer.Option("--out", "-o")] = Path("runs/demo
         only=None,
         concurrency=None,
         report=True,
+        agent=agent,
     )
 
 
