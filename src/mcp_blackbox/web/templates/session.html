@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import decision_pill %}
+{% block content %}
+<h1>Session <span class="mono">{{ session.id[:8] }}</span> · {{ session.server }}</h1>
+<p class="muted">{{ session.transport }} · started {{ session.started_at|t }}{% if session.label %} · <span class="mono">{{ session.label }}</span>{% endif %} ·
+audit chain {% if audit.ok %}<span class="pill ok">intact, {{ audit.events }} events</span>{% else %}<span class="pill bad">broken at #{{ audit.broken_at_seq }}: {{ audit.reason }}</span>{% endif %}</p>
+<div class="timeline">
+{% for e in events %}
+<div class="ev {{ e.decision or e.kind }}">
+  <div class="head"><span class="seq">#{{ e.seq }}</span><span class="pill">{{ e.direction }}</span>
+    <strong>{{ e.kind }}</strong>{% if e.method %}<span class="mono muted">{{ e.method }}</span>{% endif %}
+    {% if e.tool %}<span class="mono">{{ e.tool }}</span>{% endif %}
+    {{ decision_pill(e.decision) }}
+    {% if e.rule_id %}<span class="pill info">{{ e.rule_id }}</span>{% endif %}
+    {% if e.duration_ms %}<span class="muted">{{ '%.0f'|format(e.duration_ms) }} ms</span>{% endif %}
+    <span class="muted" style="margin-left:auto">{{ e.ts|t }}</span></div>
+  {% if e.findings %}<div style="margin-top:6px">{% for f in e.findings %}<span class="pill warn">{{ f.detector }}: {{ f.label }}</span> {% endfor %}</div>{% endif %}
+  {% if e.payload %}<details><summary>payload</summary><pre>{{ e.payload|pretty }}</pre></details>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}

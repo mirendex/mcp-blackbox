@@ -1,0 +1,31 @@
+# Web UI + HTTP proxy backed by Postgres.
+#   BLACKBOX_UI_TOKEN=change-me docker compose up
+# then open http://localhost:8765 (send the token as "Authorization: Bearer ..." or ?token=...).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: blackbox
+      POSTGRES_PASSWORD: blackbox
+      POSTGRES_DB: blackbox
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blackbox"]
+      interval: 2s
+      retries: 30
+
+  blackbox:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BLACKBOX_DATABASE: postgresql+psycopg://blackbox:blackbox@postgres:5432/blackbox
+      BLACKBOX_UI_TOKEN: ${BLACKBOX_UI_TOKEN:?set BLACKBOX_UI_TOKEN}
+      BLACKBOX_PROXY_TOKEN: ${BLACKBOX_PROXY_TOKEN:-}
+    ports:
+      - "8765:8765"
+
+volumes:
+  pgdata:

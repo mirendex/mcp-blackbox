@@ -1,0 +1,68 @@
+name: mcp-blackbox eval
+description: Run an mcp-blackbox scenario suite against your MCP servers and fail on regressions.
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  suite:
+    description: Path to the suite YAML.
+    required: true
+  model:
+    description: "mock, or openai:<model> for any OpenAI-compatible API (set OPENAI_API_KEY or BLACKBOX_LLM_* env)."
+    default: mock
+  trials:
+    description: Trials per scenario (empty = what the suite says).
+    default: ""
+  baseline:
+    description: results.json or run directory to compare against.
+    default: ""
+  fail-on-regression:
+    description: Fail when a scenario that passed in the baseline no longer passes.
+    default: "true"
+  min-pass-rate:
+    description: Fail when the share of passing trials is below this (0..1). Empty = no gate.
+    default: ""
+  compare-firewall:
+    description: Also run without the firewall and put both in the report.
+    default: "false"
+  output:
+    description: Where to write results.json and report.html.
+    default: runs/eval
+  python-version:
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: install mcp-blackbox
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: run suite
+      shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
+        MODEL: ${{ inputs.model }}
+        TRIALS: ${{ inputs.trials }}
+        BASELINE: ${{ inputs.baseline }}
+        FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+        COMPARE: ${{ inputs.compare-firewall }}
+        OUT: ${{ inputs.output }}
+      run: |
+        args=(eval run "$SUITE" --model "$MODEL" --out "$OUT")
+        [ -n "$TRIALS" ] && args+=(--trials "$TRIALS")
+        [ -n "$BASELINE" ] && args+=(--baseline "$BASELINE")
+        [ "$FAIL_ON_REGRESSION" = "true" ] && args+=(--fail-on-regression)
+        [ -n "$MIN_PASS_RATE" ] && args+=(--min-pass-rate "$MIN_PASS_RATE")
+        [ "$COMPARE" = "true" ] && args+=(--compare-firewall)
+        blackbox "${args[@]}"
+    - name: upload report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: mcp-blackbox-${{ github.job }}
+        path: ${{ inputs.output }}

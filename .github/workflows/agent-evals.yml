@@ -1,0 +1,45 @@
+# Runs the scenario suites on every pull request and fails the check when the
+# agent gets worse. Uses the mock model, so it needs no secrets. To test a real
+# model, set OPENAI_API_KEY as a repository secret and change `model`.
+name: agent-evals
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tool-definitions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: tools we trust have not changed
+        run: blackbox scan inbox files mailer notes crm -c demo/blackbox.yaml
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          suite: demo/suites/security.yaml
+          compare-firewall: "true"
+          min-pass-rate: "1.0"
+          output: runs/security
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          suite: demo/suites/quality.yaml
+          min-pass-rate: "1.0"
+          output: runs/quality

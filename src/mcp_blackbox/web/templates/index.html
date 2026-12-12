@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import decision_pill %}
+{% block content %}
+<h1>Overview</h1>
+<div class="cards">
+  <div class="card"><div class="num">{{ sessions|length }}</div><div class="lbl">recent sessions</div></div>
+  <div class="card"><div class="num" style="color:var(--warn)">{{ approvals|length }}</div><div class="lbl">pending approvals</div></div>
+  <div class="card"><div class="num" style="color:var(--bad)">{{ quarantined|length }}</div><div class="lbl">quarantined tools</div></div>
+  <div class="card"><div class="num">{{ tool_count }}</div><div class="lbl">tools seen</div></div>
+  <div class="card"><div class="num">{{ servers|length }}</div><div class="lbl">configured servers</div></div>
+</div>
+
+{% if approvals %}
+<h2>Waiting for you</h2>
+{% for a in approvals %}
+<div class="approval"><div class="title">{{ a.server }}.{{ a.tool }}</div>
+  <div class="muted">{{ a.reason }} · <a href="/approvals">decide</a></div></div>
+{% endfor %}
+{% endif %}
+
+{% if quarantined %}
+<h2>Quarantined tools</h2>
+<table><tr><th>Server</th><th>Tool</th><th>Issues</th><th>Last seen</th></tr>
+{% for t in quarantined %}<tr><td>{{ t.server }}</td><td class="mono">{{ t.name }}</td>
+<td>{% for i in t.issues or [] %}<span class="pill bad">{{ i }}</span> {% endfor %}</td><td class="muted">{{ t.last_seen|t }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Recent sessions</h2>
+{% include "_sessions_table.html" %}
+{% endblock %}

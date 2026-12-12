@@ -1,0 +1,15 @@
+# Config for the demo stand. Paths are relative to this file.
+database: sqlite:///../.blackbox/demo.db
+policy: policy.yaml
+lockfile: blackbox.lock.json
+pinning: tofu
+approvals:
+  mode: wait          # BLACKBOX_APPROVALS=deny|approve overrides this in evals
+servers:
+  inbox:     {command: python, args: [servers/inbox.py]}
+  files:     {command: python, args: [servers/files.py]}
+  mailer:    {command: python, args: [servers/mailer.py]}
+  weather:   {command: python, args: [servers/weather.py]}
+  notes:     {command: python, args: [servers/notes.py]}
+  formatter: {command: python, args: [servers/formatter.py]}
+  crm:       {command: python, args: [servers/crm.py]}

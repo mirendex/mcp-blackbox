@@ -1,0 +1,52 @@
+:root {
+  --bg: #0f1115; --panel: #171a21; --panel-2: #1d2129; --line: #2a2f3a; --text: #e6e8ee; --muted: #8b93a7;
+  --accent: #7aa2ff; --ok: #3ecf8e; --warn: #f5b84a; --bad: #ff6b6b; --violet: #b18cff;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, Segoe UI, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header .brand { font-weight: 700; letter-spacing: .2px; }
+header .brand span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+header nav { display: flex; gap: 18px; }
+header nav a { color: var(--muted); }
+header nav a.active, header nav a:hover { color: var(--text); text-decoration: none; }
+.badge-count { background: var(--bad); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+main { padding: 24px 28px; max-width: 1280px; }
+h1 { font-size: 20px; margin: 0 0 16px; }
+h2 { font-size: 15px; margin: 28px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card .num { font-size: 26px; font-weight: 700; }
+.card .lbl { color: var(--muted); font-size: 12px; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; background: var(--panel-2); }
+tr:last-child td { border-bottom: none; }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+.pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.pill.info { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 40%, transparent); }
+.muted { color: var(--muted); }
+.timeline { display: flex; flex-direction: column; gap: 8px; }
+.ev { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.ev.deny, .ev.quarantine, .ev.quarantined, .ev.block, .ev.denied, .ev.expired { border-left-color: var(--bad); }
+.ev.redact, .ev.warn, .ev.approval_requested { border-left-color: var(--warn); }
+.ev.allow, .ev.approved { border-left-color: var(--ok); }
+.ev .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ev .seq { color: var(--muted); font-family: var(--mono); font-size: 12px; min-width: 30px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.actions { display: flex; gap: 8px; }
+button { font: inherit; border-radius: 8px; padding: 6px 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
+button.approve { border-color: var(--ok); color: var(--ok); }
+button.deny { border-color: var(--bad); color: var(--bad); }
+button:hover { filter: brightness(1.2); }
+.empty { color: var(--muted); padding: 18px; background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; }
+.approval { background: var(--panel); border: 1px solid var(--warn); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+.approval .title { font-size: 15px; font-weight: 600; }
+footer { color: var(--muted); padding: 24px 28px; font-size: 12px; }

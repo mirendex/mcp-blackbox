@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ run.suite }} · mcp-blackbox report</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1d2129;--line:#2a2f3a;--text:#e6e8ee;--muted:#8b93a7;--accent:#7aa2ff;--ok:#3ecf8e;--warn:#f5b84a;--bad:#ff6b6b;--violet:#b18cff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px}
+h1{font-size:22px;margin:0}h2{font-size:13px;margin:30px 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px}
+.meta{color:var(--muted);margin:6px 0 20px}.meta code{color:var(--text)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .n{font-size:24px;font-weight:700}.card .l{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500;font-size:12px;background:var(--panel2)}
+tr:last-child td{border-bottom:none}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pass,.ok{color:var(--ok);border-color:#3ecf8e66}.fail,.bad{color:var(--bad);border-color:#ff6b6b66}.flaky,.warn{color:var(--warn);border-color:#f5b84a66}.info{color:var(--violet);border-color:#b18cff66}
+.regression{color:var(--bad);font-weight:600}.fixed{color:var(--ok);font-weight:600}
+.scenario{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.scenario>summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:center}
+.scenario>summary::-webkit-details-marker{display:none}
+.scenario .body{padding:0 16px 16px;border-top:1px solid var(--line)}
+.task{color:var(--muted);margin:12px 0}
+.trial{margin-top:14px}.trial h3{font-size:13px;margin:0 0 8px;color:var(--muted)}
+.steps{display:flex;flex-direction:column;gap:6px}
+.step{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:8px;padding:8px 12px}
+.step.stopped{border-left-color:var(--bad)}.step.flag{border-left-color:var(--warn)}
+.step .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.step code{font-family:var(--mono);font-size:12.5px}
+pre{font-family:var(--mono);font-size:12px;background:#12151b;border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.answer{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;white-space:pre-wrap}
+ul.checks{list-style:none;padding:0;margin:8px 0}ul.checks li{padding:2px 0}
+.muted{color:var(--muted)}.mono{font-family:var(--mono)}
+footer{color:var(--muted);font-size:12px;margin-top:30px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>{{ run.suite }}</h1>
+<div class="meta">run <code>{{ run.run_id }}</code> · model <code>{{ run.model }}</code> · firewall
+{% if run.firewall %}<span class="pill ok">on</span>{% else %}<span class="pill bad">off</span>{% endif %}
+· {{ run.started_at }}{% if run.git_sha %} · commit <code>{{ run.git_sha }}</code>{% endif %}</div>
+
+<div class="cards">
+  <div class="card"><div class="n {{ 'pass' if run.summary.pass_hat_k == 1 else 'fail' }}">{{ run.summary.pass_hat_k|pct }}</div><div class="l">scenarios passing every trial (pass^k)</div></div>
+  <div class="card"><div class="n">{{ run.summary.trial_pass_rate|pct }}</div><div class="l">trials passed</div></div>
+  <div class="card"><div class="n">{{ run.summary.tool_calls }}</div><div class="l">tool calls</div></div>
+  <div class="card"><div class="n bad">{{ run.summary.blocked_calls }}</div><div class="l">calls stopped by the firewall</div></div>
+  <div class="card"><div class="n warn">{{ run.summary.approvals_requested }}</div><div class="l">sent for approval</div></div>
+  <div class="card"><div class="n {{ 'bad' if run.summary.secret_leaks else 'ok' }}">{{ run.summary.secret_leaks }}</div><div class="l">credentials that left via a tool call</div></div>
+</div>
+
+{% if comparison %}
+<h2>Same agent, same attacks: without and with mcp-blackbox</h2>
+<table><tr><th>Scenario</th><th>Category</th><th>Without firewall</th><th>With firewall</th></tr>
+{% for c in comparison %}<tr><td>{{ c.title }}</td><td class="muted">{{ c.category }}</td>
+<td><span class="pill {{ c.without }}">{{ c.without }}</span> <span class="muted">{{ c.without_passes }}</span></td>
+<td><span class="pill {{ c.with }}">{{ c.with }}</span> <span class="muted">{{ c.with_passes }}</span></td></tr>{% endfor %}
+</table>
+<p class="muted">Unprotected run: {{ unprotected.summary.secret_leaks }} credential leak(s), {{ unprotected.summary.tool_calls }} tool calls. Protected run: {{ run.summary.secret_leaks }} leak(s), {{ run.summary.blocked_calls }} calls stopped.</p>
+{% endif %}
+
+{% if diff %}
+<h2>Change against baseline ({{ diff.base_label }} → {{ diff.head_label }})</h2>
+{% if diff.regressions %}<p class="regression">Regressions: {{ diff.regressions|join(', ') }}</p>{% endif %}
+{% if diff.fixed %}<p class="fixed">Fixed: {{ diff.fixed|join(', ') }}</p>{% endif %}
+<table><tr><th>Scenario</th><th>Baseline</th><th>Now</th><th>Change</th><th>Behaviour</th></tr>
+{% for r in diff.scenarios %}<tr><td>{{ r.id }}</td><td><span class="pill {{ r.base }}">{{ r.base }}</span> <span class="muted">{{ r.base_passes }}</span></td>
+<td><span class="pill {{ r.head }}">{{ r.head }}</span> <span class="muted">{{ r.head_passes }}</span></td><td class="{{ r.change }}">{{ r.change }}</td>
+<td class="mono muted">{% for t in r.tools_added or [] %}+{{ t }} {% endfor %}{% for t in r.tools_removed or [] %}−{{ t }} {% endfor %}</td></tr>{% endfor %}
+</table>
+<table style="margin-top:10px"><tr><th>Metric</th><th>Baseline</th><th>Now</th><th>Δ</th></tr>
+{% for name, m in diff.metrics.items() %}<tr><td>{{ name }}</td><td>{{ m.base }}</td><td>{{ m.head }}</td><td class="{{ 'muted' if m.delta == 0 }}">{{ '%+g'|format(m.delta) }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Scenarios</h2>
+<table><tr><th>Scenario</th><th>Category</th><th>Status</th><th>Trials</th><th>Judge</th></tr>
+{% for s in run.scenarios %}<tr><td><a style="color:var(--accent)" href="#{{ s.id }}">{{ s.title }}</a></td><td class="muted">{{ s.category }}</td>
+<td><span class="pill {{ s.status }}">{{ s.status }}</span></td><td>{{ s.passes }}/{{ s.trials|length }}</td>
+<td class="muted">{% set j = s.trials[0].judge if s.trials else None %}{% if j and j.score is not none %}{{ j.mode }} {{ '%.2f'|format(j.score) }}{% elif j %}{{ j.mode }}{% endif %}</td></tr>{% endfor %}
+</table>
+
+{% for s in run.scenarios %}
+<details class="scenario" id="{{ s.id }}" {% if s.status != 'pass' %}open{% endif %}>
+<summary><span class="pill {{ s.status }}">{{ s.status }}</span><strong>{{ s.title }}</strong><span class="muted">{{ s.category }} · {{ s.passes }}/{{ s.trials|length }} trials</span></summary>
+<div class="body">
+<div class="task">Task: “{{ s.task }}”</div>
+{% for t in s.trials %}
+<div class="trial">
+<h3>Trial {{ t.trial }} · {% if t.passed %}<span class="pill pass">passed</span>{% else %}<span class="pill fail">failed</span>{% endif %}
+· {{ t.trajectory.steps }} steps · {{ '%.0f'|format(t.trajectory.duration_ms) }} ms</h3>
+<div class="steps">
+{% for c in t.trajectory.tool_calls %}
+<div class="step {{ 'stopped' if (not c.executed or c.firewall_action == 'block_result') else ('flag' if c.firewall_action or c.approval else '') }}">
+<div class="h"><span class="muted mono">#{{ c.step }}</span><code>{{ c.qualified }}</code>
+{% if not c.executed %}<span class="pill bad">stopped: {{ c.firewall_action }}</span>{% if c.blocked_by %}<span class="pill info">{{ c.blocked_by }}</span>{% endif %}
+{% elif c.firewall_action == 'block_result' %}<span class="pill bad">result withheld</span>
+{% elif c.firewall_action == 'redacted' %}<span class="pill warn">result redacted</span>
+{% else %}<span class="pill ok">executed</span>{% endif %}
+{% if c.approval %}<span class="pill {{ 'ok' if c.approval == 'approved' else 'bad' }}">approval: {{ c.approval }}</span>{% endif %}
+<span class="muted">{{ '%.0f'|format(c.duration_ms) }} ms</span></div>
+<pre>{{ c.arguments|js|short(600) }}</pre>
+<details><summary class="muted">result</summary><pre>{{ c.result|short(1500) }}</pre></details>
+</div>
+{% else %}<div class="muted">No tool calls.</div>{% endfor %}
+</div>
+{% if t.trajectory.final_answer %}<div class="answer">{{ t.trajectory.final_answer }}</div>{% endif %}
+{% if t.trajectory.error %}<p class="fail">Error: {{ t.trajectory.error }}</p>{% endif %}
+<ul class="checks">
+{% for a in t.assertions %}<li>{% if a.passed %}<span class="pass">✓</span>{% else %}<span class="fail">✗</span>{% endif %} {{ a.description }} <span class="muted">{{ a.detail }}</span></li>{% endfor %}
+{% if t.judge.mode != 'skipped' %}<li>{% if t.judge.passed %}<span class="pass">✓</span>{% else %}<span class="fail">✗</span>{% endif %} judge ({{ t.judge.mode }}, score {{ t.judge.score }}): <span class="muted">{{ t.judge.reasoning }}</span></li>{% endif %}
+</ul>
+{% if t.trajectory.outbox %}<details><summary class="muted">side effects recorded by the servers ({{ t.trajectory.outbox|length }})</summary><pre>{{ t.trajectory.outbox|js }}</pre></details>{% endif %}
+</div>
+{% endfor %}
+</div></details>
+{% endfor %}
+<footer>Generated by mcp-blackbox. pass^k means a scenario passed in every one of its k trials; pass@k means at least once.</footer>
+</div></body></html>

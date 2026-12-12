@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import decision_pill %}
+{% block head %}<meta http-equiv="refresh" content="3">{% endblock %}
+{% block content %}
+<h1>Approvals</h1>
+{% if pending %}
+{% for a in pending %}
+<div class="approval">
+  <div class="title">{{ a.server }}.{{ a.tool }}</div>
+  <div class="muted">{{ a.reason }}{% if a.rule_id %} · rule <span class="mono">{{ a.rule_id }}</span>{% endif %} · session <a class="mono" href="/sessions/{{ a.session_id }}">{{ a.session_id[:8] }}</a> · {{ a.created_at|t }}</div>
+  <pre>{{ a.arguments|pretty }}</pre>
+  <form method="post" action="/approvals/{{ a.id }}" class="actions" style="margin-top:10px">
+    <button class="approve" name="decision" value="approve">Approve</button>
+    <button class="deny" name="decision" value="deny">Deny</button>
+  </form>
+</div>
+{% endfor %}
+{% else %}<div class="empty">Nothing is waiting. Calls that match a <code>require_approval</code> rule show up here.</div>{% endif %}
+
+<h2>Recent decisions</h2>
+{% if recent %}
+<table><tr><th>Tool</th><th>Status</th><th>By</th><th>Rule</th><th>Decided</th></tr>
+{% for a in recent %}<tr><td class="mono">{{ a.server }}.{{ a.tool }}</td><td>{{ decision_pill(a.status) }}</td>
+<td class="muted">{{ a.decided_by or '' }}</td><td class="mono muted">{{ a.rule_id or '' }}</td><td class="muted">{{ a.decided_at|t }}</td></tr>{% endfor %}
+</table>
+{% else %}<div class="empty">No decisions yet.</div>{% endif %}
+{% endblock %}

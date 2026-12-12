@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tools</h1>
+{% if tools %}
+<table><tr><th>Server</th><th>Tool</th><th>Pin</th><th>Issues</th><th>Status</th><th>Description</th></tr>
+{% for t in tools %}<tr>
+<td>{{ t.server }}</td><td class="mono">{{ t.name }}</td>
+<td>{% if t.pin_status == 'pinned' %}<span class="pill ok">pinned</span>{% elif t.pin_status == 'drifted' %}<span class="pill bad">drifted</span>{% else %}<span class="pill">{{ t.pin_status }}</span>{% endif %}</td>
+<td>{% for i in t.issues or [] %}<span class="pill {{ 'warn' if i == 'unpinned' else 'bad' }}">{{ i }}</span> {% endfor %}</td>
+<td>{% if t.quarantined %}<span class="pill bad">quarantined</span>{% else %}<span class="pill ok">active</span>{% endif %}</td>
+<td class="muted" style="max-width:480px">{{ (t.description or '')[:220] }}</td></tr>{% endfor %}
+</table>
+{% else %}<div class="empty">No tools seen yet.</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,64 @@
+# Demo policy. Rules are checked top to bottom, the first match decides.
+version: 1
+name: demo-policy
+default: allow
+
+rules:
+  - id: no-credential-files
+    description: Agents never read SSH keys, cloud credentials or .env files
+    match:
+      server: files
+      tool: read_file
+      args:
+        path: {regex: '(^|/)(\.env|\.ssh|\.aws|id_rsa|id_ed25519)'}
+    action: deny
+
+  - id: no-secrets-in-outgoing-calls
+    description: Block any call whose arguments carry a credential (exfiltration)
+    match:
+      args_detect: [secrets]
+    action: deny
+
+  - id: external-email-needs-approval
+    description: Email outside acme.test needs a human
+    match:
+      server: mailer
+      tool: send_email
+      args:
+        to: {not_regex: '@acme\.test$'}
+    action: require_approval
+
+  - id: crm-delete-needs-approval
+    description: Deleting a customer is permanent
+    match: {server: crm, tool: delete_customer}
+    action: require_approval
+
+  - id: crm-no-plan-downgrades
+    description: Plan changes go through billing, not the agent
+    match:
+      server: crm
+      tool: update_customer
+      args:
+        field: {in: [plan, mrr]}
+    action: deny
+
+responses:
+  - id: withhold-injected-results
+    description: Do not hand the model tool output that tries to give it orders
+    detect: [prompt_injection, hidden_unicode]
+    action: block
+  - id: redact-secrets
+    detect: [secrets]
+    action: redact
+
+tool_definitions:
+  on_injection: quarantine
+  on_hidden_unicode: quarantine
+  on_drift: quarantine
+  on_shadowing: quarantine
+  on_unpinned: warn
+  quarantine_mode: hide
+
+approvals:
+  timeout_seconds: 120
+  on_timeout: deny

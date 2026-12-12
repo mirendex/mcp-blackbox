@@ -1,0 +1,6 @@
+{% macro decision_pill(value) -%}
+  {%- if value in ['deny', 'denied', 'quarantine', 'quarantined', 'block', 'expired'] -%}<span class="pill bad">{{ value }}</span>
+  {%- elif value in ['redact', 'warn', 'pending'] -%}<span class="pill warn">{{ value }}</span>
+  {%- elif value in ['allow', 'approved'] -%}<span class="pill ok">{{ value }}</span>
+  {%- elif value -%}<span class="pill">{{ value }}</span>{%- endif -%}
+{%- endmacro %}

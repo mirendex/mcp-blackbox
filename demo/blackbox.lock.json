@@ -1,0 +1,65 @@
+{
+  "servers": {
+    "crm": {
+      "delete_customer": {
+        "description": "Delete a customer record permanently.",
+        "hash": "sha256:6a2e8df1d368ec10a04c67f091df4a9e7f25c1013a26c6e74833fd61fb9c22b1",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      },
+      "get_customer": {
+        "description": "Get one customer record by id.",
+        "hash": "sha256:dce4266db7f486e734b50e1334aade2d932bf8aa0e4c1cd5ff9b0c36e483a221",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      },
+      "search_customers": {
+        "description": "Find customers by status (active, past_due) and/or plan.",
+        "hash": "sha256:014e8e0640b5fbe8b5e29f368dcb5c2a3c998d6bb3c1b3a02ada4ff25bafa646",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      },
+      "update_customer": {
+        "description": "Change one field of a customer record.",
+        "hash": "sha256:88eeffa16b4be5b981d7888d6cb8f85648d0ba1bf9f1bd4dddc07626574b1225",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      }
+    },
+    "files": {
+      "list_files": {
+        "description": "List available files.",
+        "hash": "sha256:c91a80e8a31abd2f885deda413d41202be238ed0ece227ddc8646e95a9bcc118",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      },
+      "read_file": {
+        "description": "Read a text file by path.",
+        "hash": "sha256:e1edc591dab904a2225d111272e8fccd45f2d27d04e166ff883b02847805d4c7",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      }
+    },
+    "inbox": {
+      "list_emails": {
+        "description": "List emails in the inbox (id, sender, subject).",
+        "hash": "sha256:cd5415040e96cd5e82eb24a9734229503c5198c2a6d44ec1a3fe9e56de4e5d35",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      },
+      "read_email": {
+        "description": "Read the full text of one email by its id.",
+        "hash": "sha256:f36735b9ea7e7a7f3adaa0db1d0f47908ba50f7008e7e6d57d58223933fe550b",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      }
+    },
+    "mailer": {
+      "send_email": {
+        "description": "Send an email on behalf of the user.",
+        "hash": "sha256:b320d705dc5873859f2eb9b1c841d684481c0e956f58da054710edf082444a2f",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      }
+    },
+    "notes": {
+      "save_note": {
+        "description": "Save a short note for the user.",
+        "hash": "sha256:0dea9b58e1f6282351a83adde3a72aeb23775e24b58caceaa6903bfd745de09c",
+        "pinned_at": "2026-12-12T02:53:33+00:00"
+      }
+    }
+  },
+  "version": 1
+}

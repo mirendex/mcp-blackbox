@@ -1,0 +1,7 @@
+{% if sessions %}
+<table><tr><th>Session</th><th>Server</th><th>Transport</th><th>Label</th><th>Events</th><th>Started</th></tr>
+{% for s in sessions %}<tr>
+<td class="mono"><a href="/sessions/{{ s.id }}">{{ s.id[:8] }}</a></td><td>{{ s.server }}</td><td>{{ s.transport }}</td>
+<td class="muted mono">{{ s.label or '' }}</td><td>{{ s.event_count }}</td><td class="muted">{{ s.started_at|t }}</td></tr>{% endfor %}
+</table>
+{% else %}<div class="empty">No sessions yet. Point an agent at <code>blackbox run &lt;server&gt;</code>.</div>{% endif %}
