@@ -1,18 +1,17 @@
 # Runs the demo suites against a real model through OpenRouter. Started by hand
 # from the Actions tab, because every run costs tokens.
 #
-# Needs the repository secret OPENROUTER_API_KEY. The model is the `model` input,
-# or the repository variable LIVE_EVAL_MODEL when the input is left empty.
-# Both take an OpenRouter model id, for example openrouter:vendor/model-name.
+# Needs the repository secret OPENROUTER_API_KEY. The model can be changed with
+# the `model` input when you start a run.
 name: live-evals
 
 on:
   workflow_dispatch:
     inputs:
       model:
-        description: "openrouter:<vendor>/<model>. Empty = repository variable LIVE_EVAL_MODEL"
-        required: false
-        default: ""
+        description: "openrouter:<vendor>/<model>"
+        required: true
+        default: openrouter:anthropic/claude-haiku-5.5
       suite:
         description: Which suite to run
         type: choice
@@ -39,7 +38,7 @@ jobs:
     timeout-minutes: 30
     env:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      MODEL: ${{ inputs.model || vars.LIVE_EVAL_MODEL }}
+      MODEL: ${{ inputs.model }}
       TRIALS: ${{ inputs.trials }}
       SUITE: ${{ inputs.suite }}
       COMPARE: ${{ inputs.compare-firewall }}
@@ -56,7 +55,6 @@ jobs:
           fi
           case "$MODEL" in
             openrouter:*/*) ;;
-            "") echo "::error::Pass the model input or set the repository variable LIVE_EVAL_MODEL."; exit 1 ;;
             *) echo "::error::Model must look like openrouter:<vendor>/<model>, got '$MODEL'."; exit 1 ;;
           esac
           case "$TRIALS" in

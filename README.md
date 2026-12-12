@@ -235,7 +235,7 @@ The repository is also a GitHub Action:
 
 It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
 
-To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. It needs the repository secret `OPENROUTER_API_KEY` and a model id, given as the `model` input or the repository variable `LIVE_EVAL_MODEL`. The reports are attached to the run as an artifact.
+To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. It needs the repository secret `OPENROUTER_API_KEY`. The model is a field you can change when you start the run. The reports are attached to the run as an artifact.
 
 ## Replay
 
