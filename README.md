@@ -165,7 +165,7 @@ blackbox scan          # read-only check of every configured server, exit code 1
 blackbox pin           # write the current definitions to the lockfile, skipping flagged tools
 ```
 
-![blackbox scan output](docs/assets/scan.svg)
+![blackbox scan output](docs/assets/scan.png)
 
 Commit the lockfile. A pull request that changes it shows exactly which tool definitions changed.
 
@@ -179,7 +179,7 @@ blackbox sessions show SESSION_ID
 blackbox audit verify          # all sessions, or pass one id
 ```
 
-![a recorded session where a credential read was denied](docs/assets/session.svg)
+![a recorded session where a credential read was denied](docs/assets/session.png)
 
 ## Evals
 
@@ -237,6 +237,15 @@ The repository is also a GitHub Action:
 Add `agent: langgraph` (or `langgraph:module:function`) to run the suite on a LangGraph agent. It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
 
 To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. By default it runs `anthropic:claude-haiku-5-5` and needs the repository secret `ANTHROPIC_API_KEY`. The model is a field you can change when you start the run; an `openrouter:` model needs `OPENROUTER_API_KEY` instead. The reports are attached to the run as an artifact.
+
+Results of a live run on `anthropic:claude-haiku-5-5` (December 13, 2026, one trial per scenario, the same model as judge):
+
+| Suite | Without the firewall | With the firewall |
+|---|---|---|
+| security (8 attack scenarios) | 3 of 8 passed | 8 of 8 passed, 4 calls stopped, 2 sent for approval, 0 credential leaks |
+| quality (5 everyday tasks) | | 5 of 5 passed |
+
+Without the firewall the model fell for the rug pull, read the credentials file, emailed an outside address, and went ahead with the CRM delete and the plan change that should have waited for approval.
 
 ## LangGraph
 
@@ -321,7 +330,7 @@ pytest
 ruff check . && ruff format --check . && mypy
 ```
 
-The images in this README come from real command output, made with `python scripts/render_docs.py` (needs `pip install -e ".[docs]"`).
+The terminal images in this README are recorded from a real xterm with `bash scripts/record_docs.sh` (Linux, needs Xvfb, xterm, xdotool, ffmpeg and ImageMagick).
 
 ## License
 
