@@ -36,6 +36,8 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, Engine
 
 GENESIS = "0" * 64
@@ -352,18 +354,29 @@ class Store:
         quarantined: bool,
     ) -> None:
         ts = now()
+        values = dict(
+            hash=tool_hash,
+            description=description,
+            pin_status=pin_status,
+            issues=issues,
+            quarantined=quarantined,
+            last_seen=ts,
+        )
+        # Several proxies can share one database (an eval suite runs trials in parallel), so
+        # a read-then-insert can race. An atomic upsert keeps the first first_seen and never
+        # fails on the unique key.
+        dialect = self.engine.dialect.name
+        if dialect in ("sqlite", "postgresql"):
+            dialect_insert = sqlite_insert if dialect == "sqlite" else pg_insert
+            stmt = dialect_insert(tools).values(server=server, name=name, first_seen=ts, **values)
+            stmt = stmt.on_conflict_do_update(index_elements=[tools.c.server, tools.c.name], set_=values)
+            with self.tx() as c:
+                c.execute(stmt)
+            return
         with self.tx() as c:
             existing = c.execute(
                 select(tools.c.name).where(tools.c.server == server, tools.c.name == name)
             ).first()
-            values = dict(
-                hash=tool_hash,
-                description=description,
-                pin_status=pin_status,
-                issues=issues,
-                quarantined=quarantined,
-                last_seen=ts,
-            )
             if existing:
                 c.execute(
                     update(tools).where(tools.c.server == server, tools.c.name == name).values(**values)

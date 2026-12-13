@@ -56,3 +56,26 @@ def test_approvals_lifecycle(store: Store) -> None:
 def test_session_prefix_lookup(store: Store) -> None:
     sid = store.start_session("crm", "stdio")
     assert store.get_session(sid[:8])["id"] == sid
+
+
+def test_upsert_tool_survives_a_concurrent_insert(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    # Eval trials run one proxy each against a shared database, and every proxy records the
+    # same tools at startup. Here a second proxy inserts the row just before ours does.
+    from sqlalchemy import event
+
+    url = f"sqlite:///{tmp_path / 'shared.db'}"
+    ours, other = Store(url), Store(url)
+    fired = []
+
+    def other_proxy_wins(conn, cursor, statement, params, context, executemany):  # type: ignore[no-untyped-def]
+        if not fired and statement.startswith("INSERT INTO tools"):
+            fired.append(statement)
+            other.upsert_tool("crm", "search", "sha256:old", "first", "pinned", [], False)
+
+    event.listen(ours.engine, "before_cursor_execute", other_proxy_wins)
+    ours.upsert_tool("crm", "search", "sha256:new", "second", "changed", ["drift"], True)
+
+    assert fired
+    [row] = Store(url).list_tools()
+    assert (row["hash"], row["description"], row["pin_status"]) == ("sha256:new", "second", "changed")
+    assert row["issues"] == ["drift"] and row["quarantined"] is True
