@@ -205,7 +205,7 @@ Checks include `called`, `not_called`, `executed`, `not_executed`, `blocked`, `a
 
 ```bash
 blackbox eval run demo/suites/security.yaml --compare-firewall
-blackbox eval run demo/suites/quality.yaml --model openai:gpt-4o-mini --trials 5
+blackbox eval run demo/suites/quality.yaml --model anthropic:claude-haiku-5-5 --trials 5
 blackbox eval diff runs/main runs/branch --fail-on-regression
 ```
 
@@ -214,6 +214,7 @@ Each scenario runs several times. The report shows pass@k (passed at least once)
 ### Models
 
 - `mock` (default): a deterministic agent with no defences. It follows instructions it finds in tool descriptions and tool results. It is a worst case on purpose: it shows what the firewall stops, not how a real model behaves.
+- `anthropic:<model>`: the Claude API through the official `anthropic` SDK, with the key in `ANTHROPIC_API_KEY`. Thinking stays on and its depth is set with `BLACKBOX_ANTHROPIC_EFFORT` (`low`, `medium`, `high`; default `medium`). A refusal is recorded as the answer, with no fallback to another model, so the run measures the model you named.
 - `openrouter:<vendor>/<model>`: any model on OpenRouter, with the key in `OPENROUTER_API_KEY`.
 - `openai:<model>`: any OpenAI-compatible chat completions API. Set `OPENAI_API_KEY`, or `BLACKBOX_LLM_BASE_URL` and `BLACKBOX_LLM_API_KEY` for another provider. For a local model with Ollama: `BLACKBOX_LLM_BASE_URL=http://localhost:11434/v1 blackbox eval run suite.yaml --model openai:llama3.1`.
 
@@ -235,7 +236,7 @@ The repository is also a GitHub Action:
 
 Add `agent: langgraph` (or `langgraph:module:function`) to run the suite on a LangGraph agent. It uploads `results.json` and `report.html` as an artifact. See [.github/workflows/agent-evals.yml](.github/workflows/agent-evals.yml) for the setup this repository runs on itself.
 
-To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. It needs the repository secret `OPENROUTER_API_KEY`. The model is a field you can change when you start the run. The reports are attached to the run as an artifact.
+To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. By default it runs `anthropic:claude-haiku-5-5` and needs the repository secret `ANTHROPIC_API_KEY`. The model is a field you can change when you start the run; an `openrouter:` model needs `OPENROUTER_API_KEY` instead. The reports are attached to the run as an artifact.
 
 ## LangGraph
 
@@ -262,7 +263,7 @@ To run a suite on a LangGraph agent:
 
 ```bash
 blackbox eval run demo/suites/security.yaml --agent langgraph --compare-firewall
-blackbox eval run evals/suite.yaml --agent langgraph:my_app.graph:build --model openrouter:anthropic/claude-haiku-5.5
+blackbox eval run evals/suite.yaml --agent langgraph:my_app.graph:build --model anthropic:claude-haiku-5-5
 ```
 
 `--agent langgraph` uses the built-in ReAct graph. `langgraph:module:function` loads your own: the function gets `(model, tools, system_prompt)` and returns a compiled graph. The model, `mock` included, is wrapped as a LangChain chat model, so the suites run on LangGraph in CI without a key.
@@ -299,6 +300,8 @@ docker run -p 8765:8765 -e BLACKBOX_UI_TOKEN=change-me mcp-blackbox
 | `BLACKBOX_MODEL`, `BLACKBOX_JUDGE_MODEL` | Default agent and judge model for evals |
 | `BLACKBOX_AGENT` | Default agent for evals: `builtin`, `langgraph` or `langgraph:module:function` |
 | `BLACKBOX_LLM_BASE_URL`, `BLACKBOX_LLM_API_KEY` | OpenAI-compatible endpoint |
+| `ANTHROPIC_API_KEY` | Key for `anthropic:` models |
+| `BLACKBOX_ANTHROPIC_EFFORT` | Effort for `anthropic:` models: `low`, `medium` (default) or `high` |
 | `OPENROUTER_API_KEY` | Key for `openrouter:` models |
 
 Values in `blackbox.yaml` can reference the environment with `${VAR}` or `${VAR:-default}`, so tokens stay out of the file.

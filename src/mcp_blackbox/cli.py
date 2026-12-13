@@ -443,7 +443,8 @@ def eval_run(
         str,
         typer.Option(
             envvar="BLACKBOX_MODEL",
-            help="mock, openai:<model> for any OpenAI-compatible API, or openrouter:<vendor>/<model>",
+            help="mock, anthropic:<model> (Claude API), openai:<model> (any OpenAI-compatible API) "
+            "or openrouter:<vendor>/<model>",
         ),
     ] = "mock",
     trials: Annotated[int | None, typer.Option(help="Trials per scenario (overrides the suite)")] = None,

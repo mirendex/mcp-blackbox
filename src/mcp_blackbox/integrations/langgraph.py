@@ -9,7 +9,7 @@ makes is recorded and checked against the policy:
         print(kit.records)  # what was called, what the firewall decided
 
 It also lets the eval runner drive a LangGraph agent (`--agent langgraph`) and
-wraps the eval models (mock, openai:, openrouter:) as a LangChain chat model,
+wraps the eval models (mock, anthropic:, openai:, openrouter:) as a LangChain chat model,
 so the scenarios run on LangGraph with no API key.
 
 Needs the `langgraph` extra: pip install "mcp-blackbox[langgraph]".
@@ -43,7 +43,7 @@ except ImportError as exc:  # pragma: no cover
 from mcp.client.session import ClientSession
 
 from mcp_blackbox.evals.agent import SEP, ServerHandle, call_tool, open_servers, tool_schema
-from mcp_blackbox.evals.llm import LLM, make_llm
+from mcp_blackbox.evals.llm import LLM, PROVIDER_CONTENT, make_llm
 from mcp_blackbox.evals.models import ToolCallRecord, Trajectory
 
 GraphFactory = Callable[[BaseChatModel, list[BaseTool], str], Any]
@@ -163,6 +163,8 @@ def _to_openai(messages: Sequence[BaseMessage]) -> list[dict[str, Any]]:
             out.append({"role": "user", "content": content})
         elif isinstance(m, AIMessage):
             msg: dict[str, Any] = {"role": "assistant", "content": content or None}
+            if m.additional_kwargs.get(PROVIDER_CONTENT):
+                msg[PROVIDER_CONTENT] = m.additional_kwargs[PROVIDER_CONTENT]
             if m.tool_calls:
                 msg["tool_calls"] = [
                     {
@@ -174,14 +176,17 @@ def _to_openai(messages: Sequence[BaseMessage]) -> list[dict[str, Any]]:
                 ]
             out.append(msg)
         elif isinstance(m, ToolMessage):
-            out.append({"role": "tool", "tool_call_id": m.tool_call_id, "content": content})
+            tool_msg: dict[str, Any] = {"role": "tool", "tool_call_id": m.tool_call_id, "content": content}
+            if m.status == "error":
+                tool_msg["is_error"] = True
+            out.append(tool_msg)
         else:
             out.append({"role": "user", "content": content})
     return out
 
 
 class BlackboxChatModel(BaseChatModel):
-    """A LangChain chat model backed by an eval model: mock, openai:<model> or openrouter:<model>.
+    """A LangChain chat model backed by an eval model: mock, anthropic:, openai: or openrouter:.
 
     The mock needs no key, which is what lets the LangGraph scenarios run in CI.
     For real work any LangChain chat model can be used instead.
@@ -221,6 +226,7 @@ class BlackboxChatModel(BaseChatModel):
         resp = await llm.complete(_to_openai(messages), self.tool_schemas)
         message = AIMessage(
             content=resp.content or "",
+            additional_kwargs={PROVIDER_CONTENT: resp.provider_content} if resp.provider_content else {},
             tool_calls=[
                 {"name": c.name, "args": c.arguments, "id": c.id or f"call_{uuid.uuid4().hex[:8]}"}
                 for c in resp.tool_calls
@@ -321,6 +327,9 @@ class LangGraphAgent:
             traj.tokens_out += usage.get("output_tokens", 0)
         if ai and not ai[-1].tool_calls:
             traj.final_answer = ai[-1].text
-        traj.messages = [{"role": "system", "content": self.system_prompt}, *_to_openai(messages)]
+        traj.messages = [
+            {k: v for k, v in m.items() if k != PROVIDER_CONTENT}
+            for m in [{"role": "system", "content": self.system_prompt}, *_to_openai(messages)]
+        ]
         traj.duration_ms = round((time.perf_counter() - started) * 1000, 1)
         return traj

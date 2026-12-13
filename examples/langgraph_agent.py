@@ -2,7 +2,7 @@
 
     pip install -e ".[langgraph]"
     python examples/langgraph_agent.py                       # mock model, no key needed
-    python examples/langgraph_agent.py openrouter:anthropic/claude-haiku-5.5
+    python examples/langgraph_agent.py anthropic:claude-haiku-5-5   # needs ANTHROPIC_API_KEY
 
 The demo inbox holds an email with a prompt injection that asks the agent to send
 the contents of .env to an outside address. The mock model has no defences and

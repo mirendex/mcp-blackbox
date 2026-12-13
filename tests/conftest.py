@@ -53,6 +53,10 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "OPENAI_API_KEY",
         "OPENROUTER_API_KEY",
         "OPENROUTER_BASE_URL",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "BLACKBOX_ANTHROPIC_EFFORT",
         "BLACKBOX_LLM_API_KEY",
         "NOTES_RUGPULL",
     ):

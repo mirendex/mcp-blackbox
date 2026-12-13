@@ -19,7 +19,7 @@ from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
-from mcp_blackbox.evals.llm import LLM
+from mcp_blackbox.evals.llm import LLM, PROVIDER_CONTENT
 from mcp_blackbox.evals.models import ToolCallRecord, Trajectory
 from mcp_blackbox.jsonrpc import BLOCKED_META_KEY
 
@@ -176,6 +176,7 @@ class Agent:
                 {
                     "role": "assistant",
                     "content": resp.content,
+                    **({PROVIDER_CONTENT: resp.provider_content} if resp.provider_content else {}),
                     "tool_calls": [
                         {
                             "id": c.id,
@@ -189,10 +190,18 @@ class Agent:
             for call in resp.tool_calls:
                 record = await self._call(step, call.name, call.arguments, sessions)
                 traj.tool_calls.append(record)
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": record.result})
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": record.result,
+                        **({"is_error": True} if record.is_error else {}),
+                    }
+                )
         else:
             traj.error = traj.error or f"step budget of {self.max_steps} exhausted"
-        traj.messages = messages
+        # provider blocks (thinking signatures) are for the API, not for the report
+        traj.messages = [{k: v for k, v in m.items() if k != PROVIDER_CONTENT} for m in messages]
 
     async def _call(
         self, step: int, fn_name: str, args: dict[str, Any], sessions: dict[str, ClientSession]

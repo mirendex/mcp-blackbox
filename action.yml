@@ -9,7 +9,7 @@ inputs:
     description: Path to the suite YAML.
     required: true
   model:
-    description: "mock, or openai:<model> for any OpenAI-compatible API (set OPENAI_API_KEY or BLACKBOX_LLM_* env)."
+    description: "mock, anthropic:<model> (set ANTHROPIC_API_KEY), openai:<model> for any OpenAI-compatible API (OPENAI_API_KEY or BLACKBOX_LLM_* env), or openrouter:<vendor>/<model> (OPENROUTER_API_KEY)."
     default: mock
   agent:
     description: "builtin, langgraph, or langgraph:module:function for your own graph."

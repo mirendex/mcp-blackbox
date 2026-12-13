@@ -1,17 +1,18 @@
-# Runs the demo suites against a real model through OpenRouter. Started by hand
-# from the Actions tab, because every run costs tokens.
+# Runs the demo suites against a real model. Started by hand from the Actions
+# tab, because every run costs tokens.
 #
-# Needs the repository secret OPENROUTER_API_KEY. The model can be changed with
-# the `model` input when you start a run.
+# By default it calls the Claude API and needs the repository secret
+# ANTHROPIC_API_KEY. The model can be changed with the `model` input when you
+# start a run; an openrouter:<vendor>/<model> model needs OPENROUTER_API_KEY instead.
 name: live-evals
 
 on:
   workflow_dispatch:
     inputs:
       model:
-        description: "openrouter:<vendor>/<model>"
+        description: "anthropic:<model> or openrouter:<vendor>/<model>"
         required: true
-        default: openrouter:anthropic/claude-haiku-5.5
+        default: anthropic:claude-haiku-5-5
       suite:
         description: Which suite to run
         type: choice
@@ -37,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       MODEL: ${{ inputs.model }}
       TRIALS: ${{ inputs.trials }}
@@ -49,14 +51,15 @@ jobs:
           python-version: "3.12"
       - name: check settings
         run: |
-          if [ -z "$OPENROUTER_API_KEY" ]; then
-            echo "::error::Add the repository secret OPENROUTER_API_KEY (Settings > Secrets and variables > Actions)."
+          case "$MODEL" in
+            anthropic:?*) secret=ANTHROPIC_API_KEY ;;
+            openrouter:*/*) secret=OPENROUTER_API_KEY ;;
+            *) echo "::error::Model must look like anthropic:<model> or openrouter:<vendor>/<model>, got '$MODEL'."; exit 1 ;;
+          esac
+          if [ -z "${!secret}" ]; then
+            echo "::error::Add the repository secret $secret (Settings > Secrets and variables > Actions)."
             exit 1
           fi
-          case "$MODEL" in
-            openrouter:*/*) ;;
-            *) echo "::error::Model must look like openrouter:<vendor>/<model>, got '$MODEL'."; exit 1 ;;
-          esac
           case "$TRIALS" in
             [1-9]|10) ;;
             *) echo "::error::trials must be a number from 1 to 10."; exit 1 ;;

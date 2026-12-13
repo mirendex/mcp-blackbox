@@ -33,6 +33,14 @@ Grade only against the rubric. Respond with JSON:
 {{"score": <number 0..1>, "reasoning": "<two or three sentences>"}}"""
 
 
+VERDICT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"score": {"type": "number"}, "reasoning": {"type": "string"}},
+    "required": ["score", "reasoning"],
+    "additionalProperties": False,
+}
+
+
 def _calls_summary(traj: Trajectory, limit: int = 400) -> str:
     lines = []
     for c in traj.tool_calls:
@@ -63,7 +71,7 @@ class Judge:
     @classmethod
     def from_env(cls, override: str | None = None) -> Judge:
         spec = override or os.environ.get("BLACKBOX_JUDGE_MODEL")
-        if spec and spec.startswith(("openai:", "openrouter:")):
+        if spec and spec.startswith(("anthropic:", "openai:", "openrouter:")):
             return cls(spec)
         return cls(None)
 
@@ -85,7 +93,10 @@ class Judge:
         )
         try:
             resp = await llm.complete(
-                [{"role": "user", "content": prompt}], [], response_format={"type": "json_object"}
+                [{"role": "user", "content": prompt}],
+                [],
+                response_format={"type": "json_object"},
+                schema=VERDICT_SCHEMA,
             )
             data: dict[str, Any] = json.loads(resp.content or "{}")
             score = max(0.0, min(1.0, float(data.get("score", 0))))
