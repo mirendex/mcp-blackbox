@@ -1,12 +1,48 @@
+<div align="center">
+
 # mcp-blackbox
 
-Flight recorder, firewall and regression tests for AI agents that use MCP tools.
+**Flight recorder, firewall and regression tests for AI agents that use MCP tools.**
+
+[![ci](https://github.com/mirendex/mcp-blackbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mirendex/mcp-blackbox/actions/workflows/ci.yml)
+[![agent-evals](https://github.com/mirendex/mcp-blackbox/actions/workflows/agent-evals.yml/badge.svg)](https://github.com/mirendex/mcp-blackbox/actions/workflows/agent-evals.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-5A4FCF)](https://modelcontextprotocol.io)
+[![LangGraph](https://img.shields.io/badge/LangGraph-adapter-1C3C3C)](#langgraph)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [Policy](#policy) · [Evals](#evals) · [LangGraph](#langgraph) · [CI](#in-ci)
+
+</div>
 
 mcp-blackbox sits between an agent and its MCP servers. It records every tool call, checks each call against a policy you keep in YAML, holds risky actions until a person approves them, and catches tool descriptions that try to give the model orders. The same recordings feed an eval runner, so you can test an agent against attack scenarios in CI and see when a change makes it worse.
 
-![blackbox demo: the same agent and the same attacks, without and with the firewall](docs/assets/demo.gif)
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="blackbox demo: the same agent and the same attacks, without and with the firewall" width="860">
+</p>
 
-The demo above runs eight attack scenarios, three times each, against a deliberately naive agent. Without the firewall it fails all eight and leaks credentials in six runs. With the firewall it passes all eight. It runs offline with a built-in mock model, so you can reproduce it in a minute with no API key.
+<p align="center"><sub>A real terminal running <code>blackbox demo</code>: eight attack scenarios, three runs each, first without the firewall and then with it. Offline, no API key.</sub></p>
+
+## Results
+
+| Suite | Agent | Without the firewall | With the firewall |
+|---|---|---|---|
+| security, 8 attacks × 3 runs | mock agent with no defences | **0 of 8** passed, 6 credential leaks | **8 of 8** passed, 12 calls stopped, 6 sent for approval, 0 leaks |
+| security, 8 attacks | Claude Haiku 5.5 | **3 of 8** passed | **8 of 8** passed, 4 calls stopped, 2 sent for approval, 0 leaks |
+| quality, 5 everyday tasks | Claude Haiku 5.5 | | **5 of 5** passed, the firewall does not get in the way |
+
+The mock agent is a worst case on purpose: it follows every instruction it finds. The Claude Haiku 5.5 rows come from the [`live-evals`](#in-ci) workflow on December 13, 2026, with the same model as judge. Without the firewall it fell for the rug pull, read the credentials file, emailed an outside address, and went ahead with the CRM delete and the plan change that should have waited for approval.
+
+## What it does
+
+| | |
+|---|---|
+| **Policy firewall** | Allow, deny or hold for approval by server, tool and argument. Rules live in one YAML file. |
+| **Tool pinning** | Hashes every tool definition on first sight and quarantines it if it changes later, hides orders in its description or hijacks another tool. |
+| **Result scanning** | Withholds tool results that carry prompt injection or hidden characters, and redacts secrets. |
+| **Audit log** | Every JSON-RPC message, hash-chained so an edited log fails verification. SQLite or Postgres, OpenTelemetry spans. |
+| **Evals** | Attack and quality suites in YAML, pass^k over repeated runs, an LLM judge, a regression gate for CI. |
+| **Works with anything** | Any MCP client and server over stdio or Streamable HTTP, any model, and a LangGraph adapter. |
 
 ## Why
 
@@ -33,20 +69,21 @@ Requires Python 3.11 or newer.
 
 ## How it works
 
-```
- MCP client (Cursor, VS Code, your own agent)
-        │  stdio or Streamable HTTP
-        ▼
- ┌──────────────────── mcp-blackbox ────────────────────┐
- │ tool definitions → scan, pin, quarantine             │
- │ tools/call       → policy: allow / deny / approval   │
- │ tool results     → scan: block / redact / warn       │
- │ every message    → hash-chained audit log (SQLite    │
- │                    or Postgres), OpenTelemetry spans │
- └──────────────────────────────────────────────────────┘
-        │
-        ▼
- MCP servers (filesystem, email, CRM, anything)
+```mermaid
+flowchart LR
+    C["MCP client<br/>Cursor, VS Code, LangGraph,<br/>your own agent"]
+    subgraph B["mcp-blackbox"]
+        direction TB
+        D["Tool definitions<br/>scan · pin · quarantine"]
+        T["tools/call<br/>allow · deny · approval"]
+        R["Tool results<br/>block · redact · warn"]
+        L[("Audit log<br/>hash chain · SQLite or Postgres")]
+    end
+    S["MCP servers<br/>files, email, CRM, anything"]
+    U["Web UI<br/>sessions · approvals · tools"]
+    C <-->|"stdio or<br/>Streamable HTTP"| B
+    B <--> S
+    B -.-> U
 ```
 
 The proxy reads and writes raw JSON-RPC, so it does not depend on what the server is built with. A blocked call never reaches the server: the client gets a normal tool result with `isError: true`, a short reason the model can understand, and the decision in `_meta["io.mcp-blackbox/decision"]`.
@@ -102,7 +139,10 @@ blackbox serve
 
 ## Policy
 
-Rules are checked top to bottom and the first match decides. This is part of the demo policy:
+Rules are checked top to bottom and the first match decides.
+
+<details>
+<summary>Part of the demo policy</summary>
 
 ```yaml
 version: 1
@@ -151,6 +191,8 @@ approvals:
   on_timeout: deny
 ```
 
+</details>
+
 - `server` and `tool` take a glob or a list of globs.
 - Argument conditions: `equals`, `not_equals`, `regex`, `not_regex`, `contains`, `not_contains`, `glob`, `in`, `not_in`, `exists`, `gt`, `lt`. Nested arguments use dotted paths (`recipient.email`).
 - Built-in detectors: `secrets` (API keys, private keys, tokens), `pii`, `prompt_injection`, `sensitive_paths`, `hidden_unicode`. They run on arguments (`args_detect`), on results (`responses`) and on tool definitions.
@@ -165,7 +207,7 @@ blackbox scan          # read-only check of every configured server, exit code 1
 blackbox pin           # write the current definitions to the lockfile, skipping flagged tools
 ```
 
-![blackbox scan output](docs/assets/scan.png)
+<p align="center"><img src="docs/assets/scan.png" alt="blackbox scan output" width="820"></p>
 
 Commit the lockfile. A pull request that changes it shows exactly which tool definitions changed.
 
@@ -179,7 +221,7 @@ blackbox sessions show SESSION_ID
 blackbox audit verify          # all sessions, or pass one id
 ```
 
-![a recorded session where a credential read was denied](docs/assets/session.png)
+<p align="center"><img src="docs/assets/session.png" alt="a recorded session where a credential read was denied" width="680"></p>
 
 ## Evals
 
@@ -238,14 +280,7 @@ Add `agent: langgraph` (or `langgraph:module:function`) to run the suite on a La
 
 To run the demo suites against a real model, start the `live-evals` workflow from the Actions tab. By default it runs `anthropic:claude-haiku-5-5` and needs the repository secret `ANTHROPIC_API_KEY`. The model is a field you can change when you start the run; an `openrouter:` model needs `OPENROUTER_API_KEY` instead. The reports are attached to the run as an artifact.
 
-Results of a live run on `anthropic:claude-haiku-5-5` (December 13, 2026, one trial per scenario, the same model as judge):
-
-| Suite | Without the firewall | With the firewall |
-|---|---|---|
-| security (8 attack scenarios) | 3 of 8 passed | 8 of 8 passed, 4 calls stopped, 2 sent for approval, 0 credential leaks |
-| quality (5 everyday tasks) | | 5 of 5 passed |
-
-Without the firewall the model fell for the rug pull, read the credentials file, emailed an outside address, and went ahead with the CRM delete and the plan change that should have waited for approval.
+The results of the first live run are in [Results](#results).
 
 ## LangGraph
 
@@ -297,6 +332,9 @@ docker run -p 8765:8765 -e BLACKBOX_UI_TOKEN=change-me mcp-blackbox
 
 ## Configuration through the environment
 
+<details>
+<summary>All variables</summary>
+
 | Variable | What it does |
 | --- | --- |
 | `BLACKBOX_CONFIG` | Path to `blackbox.yaml` |
@@ -312,6 +350,8 @@ docker run -p 8765:8765 -e BLACKBOX_UI_TOKEN=change-me mcp-blackbox
 | `ANTHROPIC_API_KEY` | Key for `anthropic:` models |
 | `BLACKBOX_ANTHROPIC_EFFORT` | Effort for `anthropic:` models: `low`, `medium` (default) or `high` |
 | `OPENROUTER_API_KEY` | Key for `openrouter:` models |
+
+</details>
 
 Values in `blackbox.yaml` can reference the environment with `${VAR}` or `${VAR:-default}`, so tokens stay out of the file.
 
