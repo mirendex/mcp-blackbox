@@ -58,7 +58,7 @@ def test_make_llm_requires_key_for_real_models(monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(ValueError):
         make_llm("openai:some-model")
     monkeypatch.setenv("BLACKBOX_LLM_BASE_URL", "http://localhost:11434/v1")  # e.g. Ollama, no key needed
-    assert make_llm("openai:llama3.1").name == "openai:llama3.1"
+    assert make_llm("openai:qwen3.5:9b").name == "openai:qwen3.5:9b"
 
 
 async def test_openrouter_model_spec(monkeypatch: pytest.MonkeyPatch) -> None:

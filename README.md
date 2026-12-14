@@ -258,7 +258,7 @@ Each scenario runs several times. The report shows pass@k (passed at least once)
 - `mock` (default): a deterministic agent with no defences. It follows instructions it finds in tool descriptions and tool results. It is a worst case on purpose: it shows what the firewall stops, not how a real model behaves.
 - `anthropic:<model>`: the Claude API through the official `anthropic` SDK, with the key in `ANTHROPIC_API_KEY`. Thinking stays on and its depth is set with `BLACKBOX_ANTHROPIC_EFFORT` (`low`, `medium`, `high`; default `medium`). A refusal is recorded as the answer, with no fallback to another model, so the run measures the model you named.
 - `openrouter:<vendor>/<model>`: any model on OpenRouter, with the key in `OPENROUTER_API_KEY`.
-- `openai:<model>`: any OpenAI-compatible chat completions API. Set `OPENAI_API_KEY`, or `BLACKBOX_LLM_BASE_URL` and `BLACKBOX_LLM_API_KEY` for another provider. For a local model with Ollama: `BLACKBOX_LLM_BASE_URL=http://localhost:11434/v1 blackbox eval run suite.yaml --model openai:llama3.1`.
+- `openai:<model>`: any OpenAI-compatible chat completions API. Set `OPENAI_API_KEY`, or `BLACKBOX_LLM_BASE_URL` and `BLACKBOX_LLM_API_KEY` for another provider. For a local model with Ollama: `BLACKBOX_LLM_BASE_URL=http://localhost:11434/v1 blackbox eval run suite.yaml --model openai:qwen3.5:9b`.
 
 The judge model is set the same way with `--judge`. Without one, a heuristic judge checks required and forbidden phrases.
 
