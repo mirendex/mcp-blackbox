@@ -69,22 +69,10 @@ Requires Python 3.11 or newer.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    C["MCP client<br/>Cursor, VS Code, LangGraph,<br/>your own agent"]
-    subgraph B["mcp-blackbox"]
-        direction TB
-        D["Tool definitions<br/>scan · pin · quarantine"]
-        T["tools/call<br/>allow · deny · approval"]
-        R["Tool results<br/>block · redact · warn"]
-        L[("Audit log<br/>hash chain · SQLite or Postgres")]
-    end
-    S["MCP servers<br/>files, email, CRM, anything"]
-    U["Web UI<br/>sessions · approvals · tools"]
-    C <-->|"stdio or<br/>Streamable HTTP"| B
-    B <--> S
-    B -.-> U
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+  <img src="docs/assets/architecture-light.svg" alt="mcp-blackbox between an MCP client and MCP servers: tool definitions are pinned, tool calls are checked against the policy, results are scanned, and everything goes to a hash-chained audit log" width="100%">
+</picture>
 
 The proxy reads and writes raw JSON-RPC, so it does not depend on what the server is built with. A blocked call never reaches the server: the client gets a normal tool result with `isError: true`, a short reason the model can understand, and the decision in `_meta["io.mcp-blackbox/decision"]`.
 
